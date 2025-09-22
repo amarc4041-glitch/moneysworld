@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Claim ₹30</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#00d4c6,#8b5cf6);min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0}
+    .card{width:380px;background:#0b1720;padding:22px;border-radius:18px;color:#e6f7f7;box-shadow:0 20px 40px rgba(2,6,23,0.6)}
+    h1{text-align:center;margin:0 0 6px;font-size:34px}
+    .lead{text-align:center;color:#b9dedd;margin-bottom:12px}
+    input{width:100%;padding:12px;border-radius:10px;border:none;background:#12202a;color:#e6f7f7;margin-bottom:12px}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:340px;overflow:auto;padding-right:6px}
+    .ch{background:#19262d;padding:12px;border-radius:10px;display:flex;gap:8px;align-items:center;cursor:pointer}
+    .ch.checked{background:#32d583;color:#042617}
+    .btn{width:100%;padding:12px;border-radius:10px;border:none;margin-top:12px;font-weight:bold;cursor:not-allowed;background:#2b3940;color:#cfeff0}
+    .btn.ready{background:linear-gradient(90deg,#32d583,#7be2b0);color:#042617;cursor:pointer}
+    .small{text-align:center;color:#9fbfb6;font-size:13px;margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Claim ₹30</h1>
+    <div class="lead">Enter UPI ID and join all channels to unlock.</div>
+    <input id="upi" placeholder="yourname@upi" />
+    <div class="grid" id="grid"></div>
+    <button id="get" class="btn" disabled>GET REWARD</button>
+    <div class="small">* Join channels then submit to claim.</div>
+  </div>
+
+  <script>
+    async function loadChannels(){
+      const res = await fetch('/api/channels');
+      const data = await res.json();
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      data.forEach(c=>{
+        const d = document.createElement('div');
+        d.className='ch';
+        d.dataset.id = c.id;
+        d.innerHTML = `<div style="width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);display:inline-block;margin-right:8px"></div><div>${c.title}</div>`;
+        d.addEventListener('click', ()=>{
+          window.open(c.url,'_blank');
+          d.classList.add('checked');
+          checkReady();
+        });
+        grid.appendChild(d);
+      });
+    }
+    function isUpi(v){ return /^[\w.-]{2,}@\w{2,}$/i.test(v.trim()); }
+    function checkReady(){
+      const upi = document.getElementById('upi').value;
+      const all = Array.from(document.querySelectorAll('.ch'));
+      const joined = all.filter(x=>x.classList.contains('checked'));
+      const btn = document.getElementById('get');
+      if(joined.length === all.length && isUpi(upi)){ btn.classList.add('ready'); btn.disabled = false; } else { btn.classList.remove('ready'); btn.disabled=true; }
+    }
+    document.getElementById('upi').addEventListener('input', checkReady);
+    document.getElementById('get').addEventListener('click', async ()=>{
+      const upi = document.getElementById('upi').value.trim();
+      if(!isUpi(upi)) return alert('Enter valid UPI');
+      const all = Array.from(document.querySelectorAll('.ch'));
+      const joined = all.filter(x=>x.classList.contains('checked')).map(x=>x.dataset.id);
+      const res = await fetch('/api/claim', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({upi, channels_joined:joined})});
+      const j = await res.json();
+      alert(j.message || 'Submitted');
+      // reset or keep as is
+    });
+    loadChannels();
+  </script>
+</body>
+</html>
